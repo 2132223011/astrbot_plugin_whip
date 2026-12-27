@@ -4,9 +4,9 @@
 
 ![手绘小人挥鞭抽打左侧的橘猫示例头像](preview.gif)
 
-[安装指南](INSTALL.md) · [下载 ZIP](https://github.com/2132223011/astrbot_plugin_panda_whip/archive/refs/heads/main.zip)
+[安装指南](INSTALL.md) · [下载 ZIP](https://github.com/2132223011/astrbot_plugin_whip/archive/refs/heads/main.zip)
 
-**从旧版升级**　v1.2.0 将「熊猫人抽抽」改名为「抽抽群友」，并更换了动画。插件标识、仓库地址和触发方式均保持不变。在 AstrBot 面板中直接更新原插件即可。
+**从旧版迁移**　v1.3.0 起插件标识改为 `astrbot_plugin_whip`。已安装 v1.2.0 或更早版本的用户，请先卸载旧版，再从下方地址安装。直接点击旧版的「更新」会因标识不同而失败。
 
 ## 快速安装
 
@@ -15,10 +15,12 @@
 在 AstrBot 管理面板打开「插件 → 已安装 → ＋ 安装插件 → 从链接安装」，粘贴以下地址。
 
 ```text
-https://github.com/2132223011/astrbot_plugin_panda_whip
+https://github.com/2132223011/astrbot_plugin_whip
 ```
 
 启用后发送 `抽@群成员` 或 `抽 @群成员`。要从 QQ 成员列表中选人。无需额外 @机器人、配置模型或填写密钥。私聊、纯文本昵称、多人和全体提及均不触发。
+
+**受保护的目标**　当被 @ 的 QQ 号为 `2132223011` 时，插件会忽略这条指令，不请求头像，也不回复。该账号仍可对其他成员使用指令。此规则由 [main.py](main.py) 中的 `PROTECTED_QQ` 控制。
 
 ## 工作方式
 

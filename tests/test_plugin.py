@@ -69,10 +69,32 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         event.message_obj.message = [Plain("抽奖")]
         self.assertFalse(matches(event))
 
+    async def test_protected_target_is_silent(self):
+        for qq in ("2132223011", 2132223011):
+            with self.subTest(qq=qq):
+                event = make_event()
+                event.message_obj.message = [Plain("抽 "), At(qq=qq)]
+                self.assertIsNone(plugin.target_qq(event.get_messages()))
+                self.assertFalse(plugin.WhipFilter().filter(event, {}))
+                with patch.object(plugin, "fetch_avatar") as fetch:
+                    results = [r async for r in plugin.Whip(None).whip(event)]
+                fetch.assert_not_awaited()
+                self.assertEqual(results, [])
+
+    async def test_protected_sender_can_whip_other_members(self):
+        event = make_event()
+        event.message_obj.sender = MessageMember("2132223011", "测试用户")
+        event.message_obj.message = [Plain("抽"), At(qq="2132223012")]
+        self.assertTrue(plugin.WhipFilter().filter(event, {}))
+        with patch.object(plugin, "fetch_avatar", return_value=blue_avatar()) as fetch:
+            result, = [r async for r in plugin.Whip(None).whip(event)]
+        fetch.assert_awaited_once_with("2132223012")
+        self.assertTrue(result.is_stopped())
+
     async def test_onebot_image(self):
         event = make_event()
         with patch.object(plugin, "fetch_avatar", return_value=blue_avatar()) as fetch:
-            result, = [r async for r in plugin.PandaWhip(None).whip(event)]
+            result, = [r async for r in plugin.Whip(None).whip(event)]
         fetch.assert_awaited_once_with("123456")
         self.assertTrue(result.is_stopped())
         segment, = await event._parse_onebot_json(result)
@@ -123,7 +145,7 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_timeout(self):
         with patch.object(plugin, "fetch_avatar", side_effect=TimeoutError):
-            result, = [r async for r in plugin.PandaWhip(None).whip(make_event())]
+            result, = [r async for r in plugin.Whip(None).whip(make_event())]
         self.assertIn("头像", result.chain[0].text)
 
     def test_invalid_avatar(self):

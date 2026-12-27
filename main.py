@@ -12,10 +12,11 @@ from astrbot.api.star import Context, Star
 from .animation import render_gif
 
 MAX_BYTES = 2 * 1024 * 1024
+PROTECTED_QQ = "2132223011"
 
 
 def target_qq(segments) -> str | None:
-    """Only accept 抽 followed by one actual mention, with optional whitespace."""
+    """Accept 抽 and one actual mention, unless the target is protected."""
     text = ""
     target = None
     for seg in segments:
@@ -25,7 +26,7 @@ def target_qq(segments) -> str | None:
             text += seg.text
         elif isinstance(seg, At) and target is None and text.strip() == "抽":
             target = str(seg.qq)
-            if not re.fullmatch(r"[1-9][0-9]{4,11}", target):
+            if target == PROTECTED_QQ or not re.fullmatch(r"[1-9][0-9]{4,11}", target):
                 return None
         else:
             return None
@@ -55,7 +56,7 @@ async def fetch_avatar(qq: str) -> bytes:
             return bytes(data)
 
 
-class PandaWhip(Star):
+class Whip(Star):
     def __init__(self, context: Context):
         super().__init__(context)
         self.slots = asyncio.Semaphore(2)
