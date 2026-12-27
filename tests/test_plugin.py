@@ -2,14 +2,13 @@
 
 import base64
 import importlib
-import math
 import sys
 import unittest
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageSequence
 from astrbot.api.message_components import At, Plain
 from astrbot.api.platform import AstrBotMessage, MessageMember, MessageType, PlatformMetadata
 from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_message_event import (
@@ -34,6 +33,12 @@ def make_event(platform="aiocqhttp", kind=MessageType.GROUP_MESSAGE):
     return AiocqhttpMessageEvent("抽", msg, meta, "33333", None)
 
 
+def blue_avatar():
+    data = BytesIO()
+    Image.new("RGB", (320, 160), "blue").save(data, "PNG")
+    return data.getvalue()
+
+
 class PluginTest(unittest.IsolatedAsyncioTestCase):
     def test_mentions(self):
         for text in ["抽", "抽 ", "  抽　"]:
@@ -44,6 +49,9 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
             [Plain("抽"), At(qq=123456), At(qq=234567)],
             [Plain("抽"), At(qq=123456), Plain("再来")],
             [Plain("抽奖"), At(qq=123456)],
+            [Plain("拍"), At(qq=123456)],
+            [Plain("踩"), At(qq=123456)],
+            [Plain("撞"), At(qq=123456)],
         ]:
             with self.subTest(parts=parts):
                 self.assertIsNone(plugin.target_qq(parts))
@@ -62,10 +70,8 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(matches(event))
 
     async def test_onebot_image(self):
-        data = BytesIO()
-        Image.new("RGB", (320, 160), "blue").save(data, "PNG")
         event = make_event()
-        with patch.object(plugin, "fetch_avatar", return_value=data.getvalue()) as fetch:
+        with patch.object(plugin, "fetch_avatar", return_value=blue_avatar()) as fetch:
             result, = [r async for r in plugin.PandaWhip(None).whip(event)]
         fetch.assert_awaited_once_with("123456")
         self.assertTrue(result.is_stopped())
@@ -75,37 +81,45 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(encoded.startswith("base64://"))
         with Image.open(BytesIO(base64.b64decode(encoded[9:]))) as gif:
             self.assertEqual(gif.format, "GIF")
-            self.assertEqual(gif.size, (424, 308))
+            self.assertEqual(gif.size, (282, 178))
             self.assertEqual(gif.info["loop"], 0)
-            self.assertEqual(gif.n_frames, 20)
-            impact_point = (329, 213)
-            self.assertGreater(gif.convert("RGB").getpixel(impact_point)[2], 230)
-            self.assertLess(gif.convert("RGB").getpixel(impact_point)[0], 25)
-            gif.seek(12)
-            self.assertGreater(gif.convert("RGB").getpixel(impact_point)[0], 230)
+            self.assertEqual(gif.n_frames, 4)
+            for frame in ImageSequence.Iterator(gif):
+                self.assertEqual(frame.info["duration"], 30)
+                rgba = frame.convert("RGBA")
+                self.assertEqual(rgba.getchannel("A").getextrema(), (255, 255))
+                self.assertGreater(rgba.getpixel((60, 119))[2], 230)
+                self.assertLess(rgba.getpixel((60, 119))[0], 25)
 
-    def test_lash_attached_to_handle(self):
-        # Check the art before compositing, so the stroke cannot mask a gap.
-        for i, (_, cel, _) in enumerate(animation.ACTION):
-            with self.subTest(frame=i):
-                path = animation.lash_path(i)
-                x, y = path[0]
-                point = (round((x+2)*animation.S), round((y-49)*animation.S))
-                self.assertLess(animation.cels()[cel].getpixel(point), 64)
-                length = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
-                self.assertTrue(230 <= length <= 280)
+    def test_original_actor_and_whip(self):
+        photo = animation._portrait(blue_avatar())
+        with Image.open(animation.TEMPLATE) as gif:
+            for i, source in enumerate(ImageSequence.Iterator(gif)):
+                original = source.convert("RGB")
+                frame = animation._frame(original, photo, i)
+                reference = original.resize(frame.size, Image.Resampling.LANCZOS)
+                diff = ImageChops.difference(reference, frame)
+                self.assertIsNone(diff.crop((170, 0, 282, 178)).getbbox())
+                # Only the contact frame should draw the whip over the portrait.
+                pixel = frame.getpixel((88, 108))
+                if i == 2:
+                    self.assertLess(max(pixel), 65)
+                else:
+                    self.assertGreater(pixel[2], 230)
 
-    def test_single_strike(self):
-        contacts = []
-        for i in range(len(animation.ACTION)):
-            x, y, w, h = animation.REACTION.get(i, animation.REST)
-            path = animation.lash_path(i)
-            distances = [math.hypot((u-x)/w, (v-y)/h) for u, v in path]
-            if min(distances) <= 1:
-                self.assertLess(distances[-1], 1)
-                contacts.append(i)
-        self.assertEqual(contacts, [11, 12])
-        self.assertEqual(min(animation.REACTION), contacts[0])
+    def test_squash_and_rebound(self):
+        heights = []
+        with Image.open(BytesIO(animation.render_gif(blue_avatar()))) as gif:
+            for frame in ImageSequence.Iterator(gif):
+                column = frame.convert("RGB").crop((60, 0, 61, frame.height))
+                heights.append(sum(
+                    1 for y in range(column.height)
+                    if column.getpixel((0, y))[2] - column.getpixel((0, y))[0] > 180
+                ))
+        rest, raised, hit, recoil = heights
+        self.assertGreater(rest, 90)
+        self.assertLess(hit, 0.85 * min(rest, raised))
+        self.assertTrue(hit < recoil < rest)
 
     async def test_timeout(self):
         with patch.object(plugin, "fetch_avatar", side_effect=TimeoutError):

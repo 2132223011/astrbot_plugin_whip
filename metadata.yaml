@@ -1,7 +1,7 @@
 name: astrbot_plugin_panda_whip
-display_name: 熊猫人抽抽
-desc: 在 QQ 群发送“抽 @群成员”，用对方头像生成熊猫人挥鞭 GIF。
-version: v1.1.0
+display_name: 抽抽群友
+desc: 在 QQ 群发送“抽 @群成员”，生成手绘小人挥鞭抽打群友头像的 GIF。
+version: v1.2.0
 author: "2132223011"
 repo: https://github.com/2132223011/astrbot_plugin_panda_whip
 support_platforms:

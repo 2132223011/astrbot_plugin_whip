@@ -1,4 +1,4 @@
-"""熊猫人抽抽 · AstrBot / OneBot v11."""
+"""抽抽群友 · AstrBot / OneBot v11."""
 
 import asyncio
 import re
@@ -70,7 +70,7 @@ class PandaWhip(Star):
             return
         event.should_call_llm(False)
         if self.slots.locked():
-            yield event.plain_result("熊猫人正忙，过几秒再试吧。").stop_event()
+            yield event.plain_result("抽抽正忙，过几秒再试吧。").stop_event()
             return
 
         async with self.slots:
@@ -78,13 +78,13 @@ class PandaWhip(Star):
                 avatar = await fetch_avatar(qq)
                 gif = await asyncio.to_thread(render_gif, avatar)
             except FileNotFoundError:
-                logger.exception("熊猫人缺少动画素材，请检查 poses.png")
-                result = event.plain_result("缺少熊猫人动作图，请重新安装完整插件。")
+                logger.exception("抽抽群友缺少动画素材，请检查 template.gif")
+                result = event.plain_result("缺少挥鞭动图，请重新安装完整插件。")
             except (aiohttp.ClientError, TimeoutError, OSError, ValueError) as exc:
-                logger.warning("熊猫人无法读取头像 (%s)", type(exc).__name__)
+                logger.warning("抽抽群友无法读取头像 (%s)", type(exc).__name__)
                 result = event.plain_result("暂时读不到 QQ 头像，稍后再试吧。")
             except Exception:
-                logger.exception("熊猫人动图生成失败")
+                logger.exception("抽抽群友动图生成失败")
                 result = event.plain_result("动图生成失败，请联系管理员检查插件日志。")
             else:
                 result = event.chain_result([Image.fromBytes(gif)])
