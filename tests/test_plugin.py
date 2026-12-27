@@ -2,6 +2,7 @@
 
 import base64
 import importlib
+import math
 import sys
 import unittest
 from io import BytesIO
@@ -19,6 +20,7 @@ from astrbot.core.star.star_handler import star_handlers_registry
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root.parent))
 plugin = importlib.import_module(f"{root.name}.main")
+animation = importlib.import_module(f"{root.name}.animation")
 
 
 def make_event(platform="aiocqhttp", kind=MessageType.GROUP_MESSAGE):
@@ -73,14 +75,37 @@ class PluginTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(encoded.startswith("base64://"))
         with Image.open(BytesIO(base64.b64decode(encoded[9:]))) as gif:
             self.assertEqual(gif.format, "GIF")
-            self.assertEqual(gif.size, (368, 272))
+            self.assertEqual(gif.size, (424, 308))
             self.assertEqual(gif.info["loop"], 0)
-            self.assertEqual(gif.n_frames, 16)
-            impact_point = (291, 168)
+            self.assertEqual(gif.n_frames, 20)
+            impact_point = (329, 213)
             self.assertGreater(gif.convert("RGB").getpixel(impact_point)[2], 230)
             self.assertLess(gif.convert("RGB").getpixel(impact_point)[0], 25)
-            gif.seek(10)
+            gif.seek(12)
             self.assertGreater(gif.convert("RGB").getpixel(impact_point)[0], 230)
+
+    def test_lash_attached_to_handle(self):
+        # Check the art before compositing, so the stroke cannot mask a gap.
+        for i, (_, cel, _) in enumerate(animation.ACTION):
+            with self.subTest(frame=i):
+                path = animation.lash_path(i)
+                x, y = path[0]
+                point = (round((x+2)*animation.S), round((y-49)*animation.S))
+                self.assertLess(animation.cels()[cel].getpixel(point), 64)
+                length = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
+                self.assertTrue(230 <= length <= 280)
+
+    def test_single_strike(self):
+        contacts = []
+        for i in range(len(animation.ACTION)):
+            x, y, w, h = animation.REACTION.get(i, animation.REST)
+            path = animation.lash_path(i)
+            distances = [math.hypot((u-x)/w, (v-y)/h) for u, v in path]
+            if min(distances) <= 1:
+                self.assertLess(distances[-1], 1)
+                contacts.append(i)
+        self.assertEqual(contacts, [11, 12])
+        self.assertEqual(min(animation.REACTION), contacts[0])
 
     async def test_timeout(self):
         with patch.object(plugin, "fetch_avatar", side_effect=TimeoutError):

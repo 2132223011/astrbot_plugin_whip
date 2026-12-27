@@ -77,6 +77,9 @@ class PandaWhip(Star):
             try:
                 avatar = await fetch_avatar(qq)
                 gif = await asyncio.to_thread(render_gif, avatar)
+            except FileNotFoundError:
+                logger.exception("熊猫人缺少动画素材，请检查 poses.png")
+                result = event.plain_result("缺少熊猫人动作图，请重新安装完整插件。")
             except (aiohttp.ClientError, TimeoutError, OSError, ValueError) as exc:
                 logger.warning("熊猫人无法读取头像 (%s)", type(exc).__name__)
                 result = event.plain_result("暂时读不到 QQ 头像，稍后再试吧。")
