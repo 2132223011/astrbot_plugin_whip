@@ -6,7 +6,6 @@
 
 [安装指南](INSTALL.md) · [下载 ZIP](https://github.com/2132223011/astrbot_plugin_whip/archive/refs/heads/main.zip)
 
-**从旧版迁移**　v1.3.0 起插件标识改为 `astrbot_plugin_whip`。已安装 v1.2.0 或更早版本的用户，请先卸载旧版，再从下方地址安装。直接点击旧版的「更新」会因标识不同而失败。
 
 ## 快速安装
 
