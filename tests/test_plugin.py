@@ -2,13 +2,16 @@
 
 import base64
 import importlib
+import json
 import sys
+import tempfile
 import unittest
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
 from PIL import Image, ImageChops, ImageSequence
+from astrbot.api import AstrBotConfig
 from astrbot.api.message_components import At, Plain
 from astrbot.api.platform import AstrBotMessage, MessageMember, MessageType, PlatformMetadata
 from astrbot.core.platform.sources.aiocqhttp.aiocqhttp_message_event import (
@@ -40,6 +43,45 @@ def blue_avatar():
 
 
 class PluginTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.addCleanup(setattr, plugin.WhipFilter, "plugin_config", None)
+
+    def test_whitelist_config_roundtrip(self):
+        schema = json.loads((root / "_conf_schema.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "plugin_config.json")
+            config = AstrBotConfig(config_path=path, schema=schema)
+            self.assertEqual(config["qq_whitelist"], ["2132223011"])
+            parts = [Plain("抽"), At(qq=2132223011)]
+            self.assertIsNone(plugin.target_qq(parts, config))
+            config.save_config({"qq_whitelist": []})
+            reloaded = AstrBotConfig(config_path=path, schema=schema)
+            self.assertEqual(plugin.target_qq(parts, reloaded), "2132223011")
+
+    async def test_whitelist_in_filter_and_handler(self):
+        config = {"qq_whitelist": [" 123456 ", 234567, "123456"]}
+        bot = plugin.Whip(None, config)
+        handler, = star_handlers_registry.get_handlers_by_module_name(plugin.__name__)
+        event = make_event()
+
+        def matches(target):
+            event.message_obj.message = [Plain("抽 "), At(qq=target)]
+            return all(f.filter(event, {}) for f in handler.event_filters)
+
+        with patch.object(plugin, "fetch_avatar") as fetch:
+            for target in (123456, "234567"):
+                self.assertFalse(matches(target))
+                self.assertEqual([r async for r in bot.whip(event)], [])
+            fetch.assert_not_awaited()
+        self.assertTrue(matches("2132223011"))
+        self.assertTrue(matches("1234567"))
+        config["qq_whitelist"] = []
+        self.assertTrue(matches("123456"))
+        with patch.object(plugin, "fetch_avatar", side_effect=TimeoutError) as fetch:
+            result, = [r async for r in bot.whip(event)]
+        self.assertTrue(result.is_stopped())
+        fetch.assert_awaited_once_with("123456")
+
     def test_mentions(self):
         for text in ["抽", "抽 ", "  抽　"]:
             self.assertEqual(plugin.target_qq([Plain(text), At(qq=123456)]), "123456")

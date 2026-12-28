@@ -1,0 +1,9 @@
+{
+  "qq_whitelist": {
+    "description": "QQ 白名单",
+    "type": "list",
+    "items": {"type": "string"},
+    "default": ["2132223011"],
+    "hint": "每项填一个 QQ 号。被 @ 的群友在名单中时，「抽」不获取头像、不回复。名单只对抽抽群友生效，清空后不再保护任何人。"
+  }
+}
